@@ -171,7 +171,7 @@ enum SelfTest {
         // 12. Launch checks: disk image, Translocation and Downloads are temporary places.
         check(LaunchChecks.runsFromTemporaryPlace("/Volumes/X/A.app"), "dmg detected")
         check(LaunchChecks.runsFromTemporaryPlace("/private/var/folders/x/AppTranslocation/y/d/A.app"), "translocation detected")
-        check(LaunchChecks.runsFromTemporaryPlace("/Users/u/Downloads/A.app", home: "/Users/u"), "Downloads detected")
+        check(LaunchChecks.runsFromTemporaryPlace("/Users/someone/Downloads/A.app", home: "/Users/someone"), "Downloads detected")
         check(!LaunchChecks.runsFromTemporaryPlace("/Applications/A.app"), "Applications is fine")
         let marker = CrashMarker(folder: folder("marker"))
         check(!marker.begin() && marker.begin(), "crash marker notices an unexpected end")
