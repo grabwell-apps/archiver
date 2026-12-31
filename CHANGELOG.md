@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 (31 Dec 2026)
+
+- **Jobs window:** the last job is no longer cut off at the bottom. The window now fits its jobs when it opens,
+  grows while it's open as jobs are added (up to the height of the screen), and scrolls to show each new job.
+
 ## 0.1.0 (31 Dec 2026)
 
 First version.

@@ -9,6 +9,11 @@ struct JobsView: View {
     @ObservedObject var center: JobCenter
     var showErrors: (Job) -> Void
     var showLog: (Job) -> Void
+    /// The rows' full height and the height the list has on screen, whenever either changes, so the window can grow
+    /// to show every row.
+    var heightsChanged: (_ content: CGFloat, _ visible: CGFloat) -> Void = { _, _ in }
+    @State private var contentHeight: CGFloat = 0
+    @State private var visibleHeight: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -19,11 +24,34 @@ struct JobsView: View {
                 }
                 .padding(.horizontal, 14).padding(.top, 10)
             }
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(center.jobs) { job in
-                        JobRow(job: job, center: center, showErrors: showErrors, showLog: showLog)
-                        Divider()
+            ScrollViewReader { proxy in
+                ScrollView {
+                    // Not lazy: every row is laid out, so the measured height is the whole list's.
+                    VStack(spacing: 0) {
+                        ForEach(center.jobs) { job in
+                            VStack(spacing: 0) {
+                                JobRow(job: job, center: center, showErrors: showErrors, showLog: showLog)
+                                Divider()
+                            }
+                            .id(job.id)
+                        }
+                    }
+                    .background(GeometryReader { g in
+                        Color.clear.onAppear { contentHeight = g.size.height }
+                            .onChange(of: g.size.height) { _, h in contentHeight = h }
+                    })
+                }
+                .background(GeometryReader { g in
+                    Color.clear.onAppear { visibleHeight = g.size.height }
+                        .onChange(of: g.size.height) { _, h in visibleHeight = h }
+                })
+                .onChange(of: contentHeight) { _, _ in heightsChanged(contentHeight, visibleHeight) }
+                .onChange(of: visibleHeight) { _, _ in heightsChanged(contentHeight, visibleHeight) }
+                // A job just added is brought into view, after the window has had its chance to grow.
+                .onChange(of: center.jobs.last?.id) { old, new in
+                    guard let new, new != old else { return }
+                    DispatchQueue.main.async {
+                        withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(new, anchor: .bottom) }
                     }
                 }
             }
@@ -172,11 +200,15 @@ struct JobRow: View {
 }
 
 /// The progress window: one for all jobs. Height follows the rows up to the screen, then the list scrolls; the
-/// width can grow (G-A13.4). Closing it never stops jobs (G-A1.59); the Dock icon brings it back (G-A10.11).
+/// width can grow (G-A13.4). While it's open it grows for new or taller rows (never shrinks under the user), and a
+/// new job is scrolled into view. Closing it never stops jobs (G-A1.59); the Dock icon brings it back (G-A10.11).
 final class JobsWindowController: NSWindowController, NSWindowDelegate {
     let center: JobCenter
     private var errorWindows: [UUID: NSWindow] = [:]
     private var logWindows: [UUID: NSWindow] = [:]
+    /// The last measured height of all rows, and of everything around the list (title bar, overall bar, bottom bar).
+    private var lastContent: CGFloat = 0
+    private var lastChrome: CGFloat = 0
 
     init(center: JobCenter) {
         self.center = center
@@ -189,30 +221,59 @@ final class JobsWindowController: NSWindowController, NSWindowDelegate {
         super.init(window: w)
         w.delegate = self
         w.contentViewController = NSHostingController(rootView: JobsView(center: center,
-            showErrors: { [weak self] in self?.showErrors($0) }, showLog: { [weak self] in self?.showLog($0) }))
+            showErrors: { [weak self] in self?.showErrors($0) }, showLog: { [weak self] in self?.showLog($0) },
+            heightsChanged: { [weak self] content, visible in self?.heightsChanged(content: content, visible: visible) }))
     }
     required init?(coder: NSCoder) { nil }
 
     func present() {
         guard let w = window else { return }
         if !w.isVisible {
-            fitHeight()
+            // The saved frame gives the place and width; the height then follows the rows (restoring the saved frame
+            // after fitting used to cut the bottom row off).
             if !w.setFrameUsingName("Jobs") { WindowPlacement.place(w) }
+            fitHeight()
             WindowPlacement.clamp(w)
         }
         w.orderFront(nil)
     }
 
-    /// Tall enough for the rows, never taller than the screen.
+    /// Tall enough for the rows, never taller than the screen: from the last measurement when there is one, else
+    /// from an estimate per row (the window then grows once the rows are measured).
     func fitHeight() {
         guard let w = window, let screen = w.screen ?? WindowPlacement.activeScreen else { return }
         let rows = max(1, center.jobs.count)
-        let want = CGFloat(rows) * 78 + (rows > 1 ? 30 : 0) + 52
-        var f = w.frame
-        let h = min(max(want, 150), screen.visibleFrame.height)
-        f.origin.y += f.height - h
-        f.size.height = h
-        w.setFrame(f, display: true)
+        let want = lastContent > 0 ? lastContent + lastChrome
+            : CGFloat(rows) * 96 + (rows > 1 ? 30 : 0) + 80
+        w.setFrame(Self.frame(w.frame, height: max(want, 150 + 28), in: screen.visibleFrame), display: true)
+    }
+
+    /// The list measured itself: while the window is open, grow it so no row is cut off.
+    private func heightsChanged(content: CGFloat, visible: CGFloat) {
+        guard let w = window, visible > 0 else { return }
+        lastContent = content
+        lastChrome = w.frame.height - visible
+        guard w.isVisible, !w.inLiveResize, content > visible + 0.5,
+              let screen = w.screen ?? WindowPlacement.activeScreen else { return }
+        // After this layout pass (changing the frame from inside one makes SwiftUI lay out again mid-pass), to the
+        // height the latest measurement asks for: several rows arriving at once queue several of these, and adding
+        // each one's difference would grow the window more than once.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, w.isVisible else { return }
+            let want = (self.lastContent + self.lastChrome).rounded(.up)
+            let f = Self.frame(w.frame, height: want, in: screen.visibleFrame)
+            if f.height > w.frame.height + 0.5 { w.setFrame(f, display: true) }
+        }
+    }
+
+    /// `f` at height `h` (at most the screen's), keeping its top edge where it can and staying on the screen.
+    static func frame(_ f: NSRect, height h: CGFloat, in screen: NSRect) -> NSRect {
+        var r = f
+        r.size.height = min(h, screen.height)
+        r.origin.y = f.maxY - r.height
+        if r.minY < screen.minY { r.origin.y = screen.minY }
+        if r.maxY > screen.maxY { r.origin.y = screen.maxY - r.height }
+        return r
     }
 
     func showErrors(_ job: Job) {

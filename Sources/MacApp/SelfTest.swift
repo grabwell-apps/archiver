@@ -1682,6 +1682,14 @@ enum SelfTest {
             } else { check(false, "list the locked sample") }
             check(itemCount(1) == L("1 item") && itemCount(3) == L("%d items", 3), "one item, several items")
             check(fileCount(1) == L("1 file") && folderCount(1) == L("1 folder") && folderCount(2) == L("%d folders", 2), "one file, one folder")
+            // Jobs window (desk test 2): it grows for new rows keeping its top edge, stops at the screen, stays on it.
+            let screen = NSRect(x: 0, y: 25, width: 1440, height: 850)
+            let grown = JobsWindowController.frame(NSRect(x: 100, y: 500, width: 560, height: 200), height: 320, in: screen)
+            check(grown.height == 320 && grown.maxY == 700 && grown.minY == 380, "Jobs window grows downwards from its top edge")
+            let tall = JobsWindowController.frame(NSRect(x: 100, y: 500, width: 560, height: 200), height: 5000, in: screen)
+            check(tall.height == 850 && tall.minY == 25 && tall.maxY == 875, "Jobs window stops at the screen's height, then the list scrolls")
+            let low = JobsWindowController.frame(NSRect(x: 100, y: 40, width: 560, height: 200), height: 400, in: screen)
+            check(low.minY == 25 && low.height == 400, "Jobs window near the bottom moves up to stay on the screen")
             check(ListFormat.size(0, style: .rounded).hasPrefix("0") && ListFormat.size(0, style: .binary).hasPrefix("0"), "an empty size is a number, not “Zero KB”")
             let sched = SchedulesModel(store: ScheduleStore(folder: folder("sched12")), gateway: gw, staging: staging, tool: nil)
             sched.selection = "gone"
