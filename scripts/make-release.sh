@@ -104,8 +104,12 @@ add "your user folder" "/Users/$ME/"
 add "the source folder" "$ROOT"
 add "the workspace folder" "${ROOT:h}"
 # Names of the folders between the home folder and the source, as path parts.
-rel="${ROOT:h}"; rel="${rel#$HOME/}"
-for part in ${(s:/:)rel}; do add "a workspace folder name" "/$part/"; add "a workspace folder name" "$part/"; done
+# Only for a source inside the home folder: a clone built elsewhere (e.g. /tmp, for a release from the public tag)
+# would otherwise flag ordinary folders such as /tmp/ that the app itself uses. Its full paths are still checked above.
+if [[ "$ROOT" == "$HOME"/* ]]; then
+  rel="${ROOT:h}"; rel="${rel#$HOME/}"
+  for part in ${(s:/:)rel}; do add "a workspace folder name" "/$part/"; add "a workspace folder name" "$part/"; done
+fi
 add "your git name" "$(git config user.name 2>/dev/null || true)"
 add "your git email" "$(git config user.email 2>/dev/null || true)"
 SECRETS="${RELEASE_SECRETS_FILE:-$ROOT/../.env}"
