@@ -1,0 +1,5 @@
+These RAR files are libarchive's own test data (libarchive v3.8.1, libarchive/test/*.rar.uu, uudecoded unchanged).
+libarchive is under the BSD 2-clause licence: Copyright (c) 2003-2018 Tim Kientzle and the libarchive contributors.
+They are used only by the tests, to check reading RAR through unRAR; the app never creates RAR files.
+Passwords (from libarchive's test_read_format_rar_encryption.c): "password"; in the non-solid samples without
+encrypted names, d.txt uses "password2" and a.txt and c.txt aren't encrypted. Each file holds "This is from <name>".

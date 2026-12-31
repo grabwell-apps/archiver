@@ -1,0 +1,17 @@
+# Changelog
+
+## 0.1.0 (not released yet)
+
+First version.
+
+- **Extract** ZIP, 7z, RAR, tar, gzip, bzip2, xz, zstd, lz4, ISO, Apple Archive, disk images, comic book archives and
+  more, with smart folders, keep-or-replace choices and correct names in any language.
+- **Browse** archives like folders, with a preview pane and Quick Look; open, edit and save files inside them.
+- **Create** ZIP, 7z, tar and Apple Archive files with presets, methods, solid blocks and splitting into parts.
+- **Edit** ZIP, 7z and tar archives in place (add, delete, rename, move, comment), with Undo.
+- **Passwords**: AES-256 7z and ZIP, strength meter and generator, saved passwords in the Keychain behind Touch ID.
+- **RAR** opening through the unRAR library (passwords, comments, multi-part sets, recovery volumes); never creating.
+- **Test, checksums, ZIP repair** and a benchmark; **Convert** between archive types.
+- **Finder** menu and toolbar button, Services, Quick Look and Spotlight for what's inside archives.
+- **Automation**: Shortcuts, AppleScript, links, a command-line tool and scheduled archiving.
+- Drop Bar, menu bar icon, collecting copied files, job list, Assistant, in-app help and update checks.

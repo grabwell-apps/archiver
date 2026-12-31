@@ -1,0 +1,9 @@
+module CLibArchive {
+  header "archive.h"
+  header "archive_entry.h"
+  link "z"
+  link "bz2"
+  link "iconv"
+  link "expat"
+  export *
+}

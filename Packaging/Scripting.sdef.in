@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE dictionary SYSTEM "file://localhost/System/Library/DTDs/sdef.dtd">
+<!-- AppleScript dictionary (M10, G-A11.42, G-A12.12). scripts/build-app.sh fills in @APP_NAME@. -->
+<dictionary title="@APP_NAME@ Terminology" xmlns:xi="http://www.w3.org/2003/XInclude">
+  <xi:include href="file:///System/Library/ScriptingDefinitions/CocoaStandard.sdef" xpointer="xpointer(/dictionary/suite)"/>
+
+  <suite name="Archives" code="GwAr" description="Compress, extract, test, list and change archives. Each command runs as a job in the Jobs window and waits for it, unless queued is true.">
+
+    <command name="compress" code="GwArCmpr" description="Compress files and folders into a new archive, using the default preset for anything not given.">
+      <cocoa class="ArchiverCompressCommand"/>
+      <direct-parameter description="The files and folders to compress.">
+        <type type="file" list="yes"/>
+      </direct-parameter>
+      <parameter name="in" code="Dest" type="file" optional="yes" description="The folder for the archive (default: the settings' rule).">
+        <cocoa key="folder"/>
+      </parameter>
+      <parameter name="named" code="Name" type="text" optional="yes" description="The archive's name without its extension.">
+        <cocoa key="name"/>
+      </parameter>
+      <parameter name="as" code="Frmt" type="text" optional="yes" description="zip, 7z, tar, tgz, tbz2, txz, tzst, gz, bz2, xz, zst, aar or iso.">
+        <cocoa key="format"/>
+      </parameter>
+      <parameter name="level" code="Levl" type="integer" optional="yes" description="0 (store) to 9 (ultra).">
+        <cocoa key="level"/>
+      </parameter>
+      <parameter name="password" code="Pass" type="text" optional="yes" description="Encrypt with this password (zip and 7z). It is not saved.">
+        <cocoa key="password"/>
+      </parameter>
+      <parameter name="queued" code="Queu" type="boolean" optional="yes" description="Return at once instead of waiting for the job.">
+        <cocoa key="queued"/>
+      </parameter>
+      <result type="file" description="The new archive."/>
+    </command>
+
+    <command name="extract" code="GwArExtr" description="Extract archives.">
+      <cocoa class="ArchiverExtractCommand"/>
+      <synonym name="unarchive"/>
+      <synonym name="unpack"/>
+      <direct-parameter description="The archives to extract.">
+        <type type="file" list="yes"/>
+      </direct-parameter>
+      <parameter name="to" code="Dest" type="file" optional="yes" description="The folder to extract into.">
+        <cocoa key="folder"/>
+      </parameter>
+      <parameter name="destination" code="Dstn" type="text" optional="yes" description="Without a folder: &quot;same as archive&quot;, &quot;desktop&quot; or &quot;default&quot; (the settings' rule).">
+        <cocoa key="destination"/>
+      </parameter>
+      <parameter name="password" code="Pass" type="text" optional="yes" description="The archives' password. It is not saved.">
+        <cocoa key="password"/>
+      </parameter>
+      <parameter name="queued" code="Queu" type="boolean" optional="yes" description="Return at once instead of waiting for the job.">
+        <cocoa key="queued"/>
+      </parameter>
+      <result description="What was extracted: one item per archive, or the folder holding its items.">
+        <type type="file" list="yes"/>
+      </result>
+    </command>
+
+    <command name="test" code="GwArTest" description="Test archives for damage.">
+      <cocoa class="ArchiverTestCommand"/>
+      <direct-parameter description="The archives to test.">
+        <type type="file" list="yes"/>
+      </direct-parameter>
+      <parameter name="password" code="Pass" type="text" optional="yes" description="The archives' password. It is not saved.">
+        <cocoa key="password"/>
+      </parameter>
+      <parameter name="queued" code="Queu" type="boolean" optional="yes" description="Return at once instead of waiting for the job.">
+        <cocoa key="queued"/>
+      </parameter>
+      <result type="any" description="true when the archive has no errors (a list of them for several archives)."/>
+    </command>
+
+    <command name="list contents of" code="GwArList" description="The paths inside an archive; folders end in a slash.">
+      <cocoa class="ArchiverListCommand"/>
+      <direct-parameter type="file" description="The archive."/>
+      <parameter name="password" code="Pass" type="text" optional="yes" description="Needed when the names are encrypted.">
+        <cocoa key="password"/>
+      </parameter>
+      <result description="The paths.">
+        <type type="text" list="yes"/>
+      </result>
+    </command>
+
+    <command name="add" code="GwArAddF" description="Add files and folders to an existing archive (zip, 7z, tar and its compressed forms).">
+      <cocoa class="ArchiverAddCommand"/>
+      <direct-parameter description="The files and folders to add.">
+        <type type="file" list="yes"/>
+      </direct-parameter>
+      <parameter name="to" code="Arch" type="file" description="The archive.">
+        <cocoa key="archive"/>
+      </parameter>
+      <parameter name="inside" code="Insd" type="text" optional="yes" description="A folder inside the archive to put them in.">
+        <cocoa key="inside"/>
+      </parameter>
+      <parameter name="password" code="Pass" type="text" optional="yes" description="The archive's password. It is not saved.">
+        <cocoa key="password"/>
+      </parameter>
+      <parameter name="queued" code="Queu" type="boolean" optional="yes" description="Return at once instead of waiting for the job.">
+        <cocoa key="queued"/>
+      </parameter>
+      <result type="file" description="The archive."/>
+    </command>
+
+    <command name="remove" code="GwArRemv" description="Remove entries from an archive.">
+      <cocoa class="ArchiverRemoveCommand"/>
+      <direct-parameter description="The paths inside the archive, as list contents of gives them.">
+        <type type="text" list="yes"/>
+      </direct-parameter>
+      <parameter name="from" code="Arch" type="file" description="The archive.">
+        <cocoa key="archive"/>
+      </parameter>
+      <parameter name="password" code="Pass" type="text" optional="yes" description="The archive's password. It is not saved.">
+        <cocoa key="password"/>
+      </parameter>
+      <parameter name="queued" code="Queu" type="boolean" optional="yes" description="Return at once instead of waiting for the job.">
+        <cocoa key="queued"/>
+      </parameter>
+      <result type="file" description="The archive."/>
+    </command>
+
+    <command name="new folder" code="GwArMkdr" description="Make an empty folder inside an archive.">
+      <cocoa class="ArchiverNewFolderCommand"/>
+      <direct-parameter type="text" description="The folder's path inside the archive."/>
+      <parameter name="in" code="Arch" type="file" description="The archive.">
+        <cocoa key="archive"/>
+      </parameter>
+      <parameter name="password" code="Pass" type="text" optional="yes" description="The archive's password. It is not saved.">
+        <cocoa key="password"/>
+      </parameter>
+      <result type="file" description="The archive."/>
+    </command>
+
+    <command name="convert" code="GwArConv" description="Convert archives to another format. New archives go next to the originals, which are left as they are.">
+      <cocoa class="ArchiverConvertCommand"/>
+      <direct-parameter description="The archives to convert.">
+        <type type="file" list="yes"/>
+      </direct-parameter>
+      <parameter name="to" code="Frmt" type="text" description="zip, 7z, tar, tgz, tbz2, txz, tzst, aar or iso.">
+        <cocoa key="format"/>
+      </parameter>
+      <parameter name="keeping password" code="KpPw" type="boolean" optional="yes" description="Give the new archive the old one's password (default true).">
+        <cocoa key="keepPassword"/>
+      </parameter>
+      <parameter name="password" code="Pass" type="text" optional="yes" description="The archives' password. It is not saved.">
+        <cocoa key="password"/>
+      </parameter>
+      <parameter name="queued" code="Queu" type="boolean" optional="yes" description="Return at once instead of waiting for the job.">
+        <cocoa key="queued"/>
+      </parameter>
+      <result description="The new archives.">
+        <type type="file" list="yes"/>
+      </result>
+    </command>
+  </suite>
+</dictionary>
