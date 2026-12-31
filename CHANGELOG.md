@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 (31 Dec 2026)
+
+- What's New lists every version again (0.1.1 was missing).
+- README and Help: the app's own Shortcuts actions don't run in the free build (macOS runs them only from apps signed
+  through Apple's developer program); Help shows how to use the command-line tool from Shortcuts' Run Shell Script
+  action instead, also as a Finder Quick Action.
+
 ## 0.1.1 (31 Dec 2026)
 
 - **Jobs window:** the last job is no longer cut off at the bottom. The window now fits its jobs when it opens,

@@ -22,6 +22,11 @@ for a in "$@"; do
   esac
 done
 
+# What's New must describe this version (the notes are written by hand in Help.swift).
+grep -qF "(\"$VERSION\", L(" Sources/MacApp/Help.swift ||
+  { echo "Sources/MacApp/Help.swift has no ReleaseNotes entry for $VERSION: add one (and a CHANGELOG section)" >&2; exit 1; }
+grep -qF "## $VERSION " CHANGELOG.md || { echo "CHANGELOG.md has no section for $VERSION" >&2; exit 1; }
+
 # 1. Build (the gate runs it in place when this script is already under the gate).
 [ "$BUILD" = 1 ] && scripts/gated.sh scripts/build-app.sh
 

@@ -202,7 +202,13 @@ enum HelpPage: String, CaseIterable, Identifiable {
                 tell application "{app}" to extract (POSIX file "/path/Archive.zip") to (path to desktop)
 
             ## Shortcuts
-            Actions: Compress Files, Extract Archive, Test Archive, List Archive Contents, Get Archive Info and Open Archive. Shortcuts can run as Quick Actions in Finder.
+            macOS runs Shortcuts actions only from apps signed through Apple's developer program, and the free build of {app} isn't: its actions (Compress Files, Extract Archive, Test Archive and the others) are listed in Shortcuts but stop with an error when run. Use the command-line tool instead:
+
+            1. In Shortcuts › Settings › Advanced, turn on Allow Running Scripts.
+            2. Add the action Run Shell Script and set Pass Input to "as arguments".
+            3. Type a command, for example `for f in "$@"; do "/Applications/{app}.app/Contents/MacOS/{cli}" x -y "$f" -o "${f%/*}"; done` to extract each archive next to itself, or `"/Applications/{app}.app/Contents/MacOS/{cli}" a -tzip ~/Desktop/Archive.zip "$@"` to compress.
+
+            In the shortcut's details, Use as Quick Action puts it in Finder's right-click menu under Quick Actions. The Services Compress with {app}, Extract Here, Extract To… and Open in {app} are there already.
 
             ## Links for other apps
             Other apps can use links such as `{scheme}://extract?path=/path/Archive.zip&to=/path/Folder`. Commands: open, extract, test, compress (`format=`), convert (`format=`) and collect. Everything but open asks before it runs; Settings › Advanced can turn links off.
@@ -216,7 +222,7 @@ enum HelpPage: String, CaseIterable, Identifiable {
             - **Alfred and LaunchBar:** a File Action or Action that runs `{cli} x "$1"` (extract) or `{cli} a -tzip "$1.zip" "$1"` (compress). Or use the Services "Compress with {app}" and "Extract Here", which both list.
             - **Dropzone:** a "Run shell script" destination with `{cli} a -tzip ~/Desktop/Dropped.zip "$@"`.
             - **Hazel:** a rule with "Run shell script": `{cli} x -y "$1" -o "$(dirname "$1")"` extracts new archives in a watched folder. Add `-sdel` to move them to the Trash afterwards.
-            - **BetterTouchTool and Keyboard Maestro:** run a Shortcut that uses {app}'s actions, or open a link such as `{scheme}://compress?path=…`.
+            - **BetterTouchTool and Keyboard Maestro:** run a shell script with the command-line tool, or open a link such as `{scheme}://compress?path=…`.
 
             Install the command-line tool first (App menu › Install Command-Line Tool…).
             """)
@@ -330,6 +336,13 @@ enum HelpPage: String, CaseIterable, Identifiable {
 /// What changed in each version (G-A11.19), newest first.
 enum ReleaseNotes {
     static let versions: [(version: String, notes: String)] = [
+        ("0.1.2", L("""
+            - What's New lists every version again.
+            - Help explains how to use the command-line tool from Shortcuts: the free build's own Shortcuts actions can't run, because macOS runs them only from apps signed through Apple's developer program.
+            """)),
+        ("0.1.1", L("""
+            - The Jobs window grows to show every job, scrolls when they don't fit on the screen, and keeps the newest job in view.
+            """)),
         ("0.1.0", L("""
             - The first version: opening, extracting, creating and testing ZIP, 7z, tar and more; opening RAR.
             - Browsing and editing inside archives, with Quick Look and Spotlight.

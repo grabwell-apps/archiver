@@ -22,7 +22,7 @@ Free and open source (MIT). macOS 14 Sonoma or later.
 | **Test and repair** | Test archives for damage, check checksums (CRC, MD5, SHA-1, SHA-256, BLAKE2…), rescue what's readable from a damaged ZIP, and run a speed benchmark. |
 | **Convert** | Turn one archive type into another, keeping passwords and dates, one job per archive with its own progress and result. |
 | **Finder** | Right-click menu and toolbar button (Extract Here, Extract to, Compress, Test, Convert…), Services, Quick Look previews of archive contents, Spotlight search inside archives, and readable kinds and icons for 32 archive types. |
-| **Automation** | Shortcuts actions, AppleScript, `grabwell-archiver://` links and a command-line tool for scripts. Scheduled archiving makes dated backups of folders at the times you set. |
+| **Automation** | AppleScript, `grabwell-archiver://` links and a command-line tool for scripts, which Shortcuts can run through its Run Shell Script action (the app's own Shortcuts actions need a build signed through Apple's developer program, which the free download isn't). Scheduled archiving makes dated backups of folders at the times you set. |
 | **Handy extras** | A Drop Bar to drop files on for a quick extract or compress, a menu bar icon, a collection you fill with copied files, a job list with pause and stop, and an Assistant that walks you through a task step by step. |
 
 ## Install
