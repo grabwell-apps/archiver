@@ -369,8 +369,8 @@ public final class Creator {
                 for (i, it) in newItems.enumerated() where !oldNames.contains(it.name) { drop.insert(i) }
             }
             newItems = newItems.enumerated().filter { !drop.contains($0.offset) }.map(\.element)
-            if kept > 0 { notes.append(L("Kept %d items that were already in the archive.", kept)) }
-            if removed > 0 { notes.append(L("Removed %d items that are no longer on disk.", removed)) }
+            if kept > 0 { notes.append(kept == 1 ? L("Kept 1 item that was already in the archive.") : L("Kept %d items that were already in the archive.", kept)) }
+            if removed > 0 { notes.append(removed == 1 ? L("Removed 1 item that is no longer on disk.") : L("Removed %d items that are no longer on disk.", removed)) }
             done = oldSize
         }
 

@@ -93,6 +93,7 @@ enum HelpPage: String, CaseIterable, Identifiable {
             ## Where items go
             - **Smart folders:** an archive with one item at the top is extracted as that item; one with several gets a folder named after the archive. Settings › Extracting › Where items go can always or never make a folder.
             - **Existing items:** keep both (the new one gets a number), replace, skip, replace only older ones, or ask.
+            - Archive › Extract To puts items on the Desktop, in Documents or Downloads, in the last folder used, or in a folder named after the archive, without a window.
             - Extract to Place puts items in a folder you added to the list (Archive › Extract to Place).
 
             ## Safety
@@ -140,10 +141,10 @@ enum HelpPage: String, CaseIterable, Identifiable {
             """)
         case .volumes: return L("""
             ## Split archives
-            The Compress window's "Split into parts of" makes volumes of a chosen size (.7z.001, .zip.001 or .z01, …). To open a split archive, open its first part; all parts must be in the same folder. File › Join Parts… makes one file from numbered parts; Split File… cuts any file into parts.
+            The Compress window's "Split into parts of" makes volumes of a chosen size (.7z.001, .zip.001 or .z01, …). To open a split archive, open its first part; all parts must be in the same folder. Tools › Join Parts… makes one file from numbered parts; Split File… cuts any file into parts.
 
             ## Testing
-            File › Test Archive… (⇧⌘T) reads everything and checks it without writing files. Settings › Compressing can test every new archive.
+            Archive › Test Archive… (⇧⌘T) reads everything and checks it without writing files. Settings › Compressing can test every new archive.
 
             ## Damaged archives
             When an archive is damaged, {app} extracts what it can and lists what failed. Tools › Repair Archive… rebuilds a damaged ZIP's directory into a new copy; the original is left alone. Show Checksums… lists CRC, MD5, SHA-1 and SHA-256 values to compare with a published list.
@@ -336,6 +337,14 @@ enum HelpPage: String, CaseIterable, Identifiable {
 /// What changed in each version (G-A11.19), newest first.
 enum ReleaseNotes {
     static let versions: [(version: String, notes: String)] = [
+        ("0.1.3", L("""
+            - Undo and Redo inside an archive go back and forward more than one step.
+            - AppleScript: test no longer stops the app, and list contents of works.
+            - Test reports each damaged ZIP entry on its own and checks the rest.
+            - The Archive menu fits on a laptop screen: fixed places are under Archive › Extract To; Split File… and Join Parts… are in Tools.
+            - Rename asks again with what you typed when a name can't be used; clearer wording in choosers and messages.
+            - Settings › Jobs says when notifications are turned off for the app in System Settings.
+            """)),
         ("0.1.2", L("""
             - What's New lists every version again.
             - Help explains how to use the command-line tool from Shortcuts: the free build's own Shortcuts actions can't run, because macOS runs them only from apps signed through Apple's developer program.

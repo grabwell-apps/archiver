@@ -8,7 +8,7 @@ enum JobOutcome {
     case tested(Inspector.TestResult, archive: URL)
     /// A change inside an archive (M6), with its label ("Delete", "Rename"…).
     case updated(EditResult, label: String)
-    /// Archive › Repair… (G-A7.6): a repaired copy, or what Test Only found.
+    /// Tools › Repair Archive… (G-A7.6): a repaired copy, or what Test Only found.
     case repaired(RepairResult, archive: URL)
     /// Convert (G-A12.1): the new archive next to (or apart from) the source.
     case converted(ConvertResult)

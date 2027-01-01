@@ -55,6 +55,8 @@ public struct EditResult {
     public var archiveBytes: Int64 = 0
     public var notes: [String] = []
     public var skipped: [(path: String, reason: String)] = []
+    /// The job's one-line result when "Updated “name”" doesn't fit (Split File…, Join Parts…).
+    public var summary: String?
     public init(archive: URL) { self.archive = archive }
 }
 
@@ -383,7 +385,7 @@ extension Creator {
         return result
     }
 
-    static func fileSize(_ url: URL) -> Int64 {
+    public static func fileSize(_ url: URL) -> Int64 {
         var st = stat()
         return stat(url.path, &st) == 0 ? Int64(st.st_size) : 0
     }
@@ -515,7 +517,10 @@ public final class EditHistory {
         public let archive: URL
         public let label: String
         let copy: URL
-        let after: Stamp?
+        /// The archive when the copy was taken: the state the copy holds.
+        let before: Stamp?
+        /// The archive as this step left it; the step can be undone (or redone) only while it is still so.
+        var after: Stamp?
     }
 
     public let folder: URL
@@ -525,18 +530,24 @@ public final class EditHistory {
     /// Above this, a plain copy (on disks without clones) is too slow and big: that change can't be undone.
     public static let copyLimit: Int64 = 1 << 30
 
+    /// The archive's stamp when each kept copy was taken, until the copy becomes part of a step.
+    private var taken: [URL: Stamp] = [:]
+
     public init(folder: URL) { self.folder = folder }
 
     /// Keeps a copy of the archive as it is now. Returns nil when no copy can be made (the change can't be undone).
     public func snapshot(_ archive: URL) -> URL? {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let copy = folder.appendingPathComponent(UUID().uuidString + "." + archive.pathExtension)
-        if clonefile(archive.path, copy.path, 0) == 0 { return copy }
-        guard Creator.fileSize(archive) <= Self.copyLimit,
-              copyfile(archive.path, copy.path, nil, copyfile_flags_t(COPYFILE_DATA | COPYFILE_XATTR | COPYFILE_SECURITY)) == 0 else {
-            unlink(copy.path)
-            return nil
+        let stamp = Stamp(archive)
+        if clonefile(archive.path, copy.path, 0) != 0 {
+            guard Creator.fileSize(archive) <= Self.copyLimit,
+                  copyfile(archive.path, copy.path, nil, copyfile_flags_t(COPYFILE_DATA | COPYFILE_XATTR | COPYFILE_SECURITY)) == 0 else {
+                unlink(copy.path)
+                return nil
+            }
         }
+        taken[copy] = stamp
         return copy
     }
 
@@ -550,11 +561,11 @@ public final class EditHistory {
             undoSteps.removeAll()
             return
         }
-        undoSteps.append(Step(archive: archive, label: label, copy: copy, after: Stamp(archive)))
+        undoSteps.append(Step(archive: archive, label: label, copy: copy, before: taken.removeValue(forKey: copy), after: Stamp(archive)))
         while undoSteps.count > Self.maxSteps { unlink(undoSteps.removeFirst().copy.path) }
     }
 
-    public func discard(_ copy: URL?) { if let copy { unlink(copy.path) } }
+    public func discard(_ copy: URL?) { if let copy { taken[copy] = nil; unlink(copy.path) } }
 
     public var canUndo: Bool { undoSteps.last.map(isCurrent) ?? false }
     public var canRedo: Bool { redoSteps.last.map(isCurrent) ?? false }
@@ -574,19 +585,25 @@ public final class EditHistory {
             throw ArchiveError.other(L("“%@” was changed by another app, so the change can't be undone.", s.archive.lastPathComponent))
         }
         let now = snapshot(s.archive)
+        let nowStamp = now.flatMap { taken.removeValue(forKey: $0) }
         if rename(s.copy.path, s.archive.path) != 0 {
             discard(now)
             throw ArchiveError.fromErrno(errno, path: s.archive.path, writing: true)
         }
         from.removeLast()
-        if let now { to.append(Step(archive: s.archive, label: s.label, copy: now, after: Stamp(s.archive))) }
+        let restored = Stamp(s.archive)
+        // The archive now holds the copy: the state the step below left, if nothing changed it in between. The
+        // restored file is a new file, so that step is told its new stamp; otherwise a second undo would take it
+        // for a change by another app.
+        if let i = from.indices.last, let b = s.before, from[i].after == b { from[i].after = restored }
+        if let now { to.append(Step(archive: s.archive, label: s.label, copy: now, before: nowStamp, after: restored)) }
         return s.label
     }
 
     /// Removes every kept copy (the window closes).
     public func clear() {
         for s in undoSteps + redoSteps { unlink(s.copy.path) }
-        undoSteps.removeAll(); redoSteps.removeAll()
+        undoSteps.removeAll(); redoSteps.removeAll(); taken.removeAll()
         try? FileManager.default.removeItem(at: folder)
     }
 }

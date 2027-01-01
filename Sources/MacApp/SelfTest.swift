@@ -322,6 +322,12 @@ enum SelfTest {
         let jf = center.add(.test, title: "bad", item: notArchive) { r, job in r.test(notArchive, cancel: job.cancel, progress: job.post) }
         check(spin { jf.state.isFinished }, "failed job ends")
         check(jf.state == .failed && !jf.hint.isEmpty, "failure says what to try")
+        // A lone job after earlier finished rows is not "all jobs".
+        active = false
+        let lone = center.add(.test, title: "lone", item: good) { r, job in r.test(good, cancel: job.cancel, progress: job.post) }
+        check(spin { lone.state.isFinished }, "lone job ends")
+        check(gw.calls.last(where: { $0.hasPrefix("notify") }) == "notify " + L("Test complete"), "one job alone says Test complete, not All jobs complete")
+        active = true
         check(windowEvents.last == true && center.windowShouldStay, "the window stays open after an error")
         check(docks.last?.failed == true && center.failureMark, "Dock shows a failure mark")
         check(gw.calls.contains("sound failed"), "the failed sound")
@@ -699,6 +705,7 @@ enum SelfTest {
                 let jobsBefore = host.jobs.jobs.count
                 w.renameEntry(nil)
                 check(gw.questions.last?.title == "“bad/name” can't be used" && host.jobs.jobs.count == jobsBefore, "a name with / is refused")
+                check(gw.textValues.suffix(2) == ["alpha.txt", "bad/name"], "after a refused name, Rename asks again with what was typed")
 
                 // New folder in the current folder, then moving an item into it.
                 gw.textAnswers = ["Inbox"]

@@ -208,6 +208,7 @@ struct SettingsView: View {
                 Picker(L("Notify in Notification Center:"), selection: $model.value.notify) {
                     ForEach(NotifyRule.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
+                if model.value.notify != .never { NotificationsOffNote(gateway: model.gateway) }
             }
             Section(L("Problems")) {
                 Picker(L("When a file to compress can't be read:"), selection: $model.value.unreadableRule) {
@@ -551,6 +552,7 @@ struct CompressingSettings: View {
     private func importPresets() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
+        panel.prompt = L("Import")
         guard panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) else { return }
         guard let list = try? JSONDecoder().decode([CompressPreset].self, from: data) else {
             _ = model.gateway.ask(Question(title: L("These presets couldn't be read"), text: L("The file isn't a presets file exported by {app}."), buttons: [L("OK")], warning: true))
@@ -842,6 +844,7 @@ struct AfterJobPicker: View {
                     Button(L("Choose…")) {
                         let p = NSOpenPanel()
                         p.canChooseDirectories = false
+                        p.prompt = L("Choose")
                         if p.runModal() == .OK, let u = p.url { value?.target = u.path }
                     }
                 }
@@ -865,5 +868,30 @@ extension EnvironmentValues {
     var showHints: Bool {
         get { self[ShowHintsKey.self] }
         set { self[ShowHintsKey.self] = newValue }
+    }
+}
+
+/// Shown under the notification setting when macOS has the app's notifications turned off: the setting alone
+/// then does nothing, and macOS never asks again (desk test 4).
+struct NotificationsOffNote: View {
+    let gateway: SystemGateway
+    @State private var blocked = false
+    var body: some View {
+        Group {
+            if blocked {
+                HStack(alignment: .firstTextBaseline) {
+                    Label(L("Notifications for {app} are turned off in System Settings."), systemImage: "bell.slash")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button(L("Open Notification Settings…")) {
+                        if let u = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") { gateway.open(u) }
+                    }
+                }
+            }
+        }
+        .onAppear { gateway.notificationsBlocked { blocked = $0 } }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            gateway.notificationsBlocked { blocked = $0 }
+        }
     }
 }

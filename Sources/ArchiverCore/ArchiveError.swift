@@ -120,6 +120,9 @@ public enum DamageText {
         if l.contains("crc") || l.contains("checksum") || l.contains("hmac") || l.contains("mac mismatch") {
             return L("its data is damaged (checksum error).")
         }
+        if l.contains("decompression failed") || l.contains("inflate") || l.contains("invalid compressed data") {
+            return L("its data is damaged (it can't be decompressed).")
+        }
         if l.contains("truncated") || l.contains("premature") || l.contains("unexpected end") || l.contains("eof") {
             return L("it ends too early (unexpected end of archive). It may be incomplete: download it again, or get all its parts.")
         }
@@ -131,7 +134,7 @@ public enum DamageText {
 
     /// A ZIP whose index at the end is missing.
     public static func zipIndexMissing(_ name: String) -> String {
-        L("“%@” is damaged: its index at the end is missing, so it was read from the start. Items after a damaged spot may be missing; Archive › Repair… makes a sound copy.", name)
+        L("“%@” is damaged: its index at the end is missing, so it was read from the start. Items after a damaged spot may be missing; Tools › Repair Archive… makes a sound copy.", name)
     }
 }
 
@@ -165,7 +168,7 @@ public enum DamageHelp {
         }
         if cause != .testFailed { out.append(L("Test the archive (Archive › Test Archive…) to see which items are damaged.")) }
         out.append(L("Extract what can be read: the items that read back sound are still extracted."))
-        if isZip, cause != .missingPart { out.append(L("Archive › Repair… writes a copy holding every item that reads back sound.")) }
+        if isZip, cause != .missingPart { out.append(L("Tools › Repair Archive… writes a copy holding every item that reads back sound.")) }
         if solid { out.append(L("This archive is solid: everything after a damaged spot is usually lost too.")) }
         return out
     }

@@ -268,6 +268,34 @@ final class EngineTests: XCTestCase {
         XCTAssertFalse(t.isOK)
     }
 
+    /// One damaged entry in the middle of a ZIP is one error, and the entries after it are still checked.
+    func testDamagedZipEntryIsOneErrorAndRestIsChecked() throws {
+        var files: [URL] = []
+        for (n, c) in [("a.txt", "A"), ("b.txt", "B"), ("c.txt", "C")] {
+            let f = tmp.appendingPathComponent(n)
+            try write(String(repeating: c + " some words to compress ", count: 200), f)
+            files.append(f)
+        }
+        let res = try creator.create(from: files, at: tmp.appendingPathComponent("three.zip"), options: CreateOptions())
+        var d = try Data(contentsOf: res.archive)
+        // b.txt's local header, then two bytes in the middle of its data.
+        let header: [UInt8] = [0x50, 0x4B, 0x03, 0x04]
+        var at = -1
+        for i in 0..<(d.count - 30) where Array(d[i..<(i + 4)]) == header {
+            let nameLen = Int(d[i + 26]) | Int(d[i + 27]) << 8
+            if String(decoding: d[(i + 30)..<(i + 30 + nameLen)], as: UTF8.self) == "b.txt" { at = i; break }
+        }
+        XCTAssertGreaterThan(at, 0)
+        let nameLen = Int(d[at + 26]) | Int(d[at + 27]) << 8, extraLen = Int(d[at + 28]) | Int(d[at + 29]) << 8
+        let data = at + 30 + nameLen + extraLen
+        d[data + 4] ^= 0xFF; d[data + 5] ^= 0xFF
+        try d.write(to: res.archive)
+        let t = try Inspector.test(res.archive)
+        XCTAssertFalse(t.isOK)
+        XCTAssertEqual(t.problems.map(\.path), ["b.txt"], "\(t.problems)")
+        XCTAssertEqual(t.entries, 3, "c.txt after the damage is still checked")
+    }
+
     func testZipPasswordRoundTripAndWrongPassword() throws {
         let f = tmp.appendingPathComponent("secret.txt"); try write("top secret", f)
         var o = CreateOptions(); o.password = "correct horse"

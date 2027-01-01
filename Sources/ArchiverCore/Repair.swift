@@ -1,7 +1,7 @@
 import Foundation
 import zlib
 
-/// Archive › Repair… (G-A7.6): a damaged ZIP is scanned from its start for entries, without trusting its
+/// Tools › Repair Archive… (G-A7.6): a damaged ZIP is scanned from its start for entries, without trusting its
 /// index at the end. Every entry whose data checks out is copied byte for byte into a new ZIP next to it,
 /// "name (repaired).zip", with a new index; what didn't check out is listed. The damaged archive is never changed.
 ///
@@ -21,6 +21,8 @@ public struct RepairResult: Sendable {
     public var unchecked: Int
     /// The index (central directory) at the end was missing or unreadable.
     public var indexMissing: Bool
+    /// The names of the entries that checked out (or were kept unchecked), in file order.
+    public var keptNames: [String] = []
 
     /// "Recovered n of m entries" and friends (G-A7.6).
     public var summary: String {
@@ -111,7 +113,7 @@ public enum Repairer {
         }
         if let write { try writeZip(kept, from: data, to: write, cancel: cancel) }
         return RepairResult(output: nil, found: kept.count + lost.count, recovered: kept.count, lost: lost, unchecked: unchecked,
-                            indexMissing: indexMissing(url))
+                            indexMissing: indexMissing(url), keptNames: kept.map { String(decoding: $0.name, as: UTF8.self) })
     }
 
     private static func nextLocalHeader(_ b: UnsafeRawBufferPointer, from: Int) -> Int? {

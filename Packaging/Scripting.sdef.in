@@ -67,12 +67,20 @@
       <parameter name="queued" code="Queu" type="boolean" optional="yes" description="Return at once instead of waiting for the job.">
         <cocoa key="queued"/>
       </parameter>
-      <result type="any" description="true when the archive has no errors (a list of them for several archives)."/>
+      <!-- Not "any": Cocoa scripting can't send a true/false back as "any" and stopped the app (desk test 4). -->
+      <result description="true when the archive has no errors (a list of them for several archives).">
+        <type type="boolean"/>
+        <type type="boolean" list="yes"/>
+      </result>
     </command>
 
     <command name="list contents of" code="GwArList" description="The paths inside an archive; folders end in a slash.">
       <cocoa class="ArchiverListCommand"/>
-      <direct-parameter type="file" description="The archive."/>
+      <!-- A list type, like the other commands: with a single "file" type the app took the file for the command's
+           target and answered "doesn't understand the list contents of message" (desk test 4). -->
+      <direct-parameter description="The archive.">
+        <type type="file" list="yes"/>
+      </direct-parameter>
       <parameter name="password" code="Pass" type="text" optional="yes" description="Needed when the names are encrypted.">
         <cocoa key="password"/>
       </parameter>

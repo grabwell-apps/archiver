@@ -384,7 +384,7 @@ final class ArchiveWindowController: NSWindowController, NSWindowDelegate, NSToo
         } else {
             status.toolTip = b.tree.warnings.isEmpty ? nil : b.tree.warnings.joined(separator: "\n")
         }
-        if !b.tree.warnings.isEmpty { line += "  ·  ⚠︎ " + L("%d warnings (Info)", b.tree.warnings.count) }
+        if !b.tree.warnings.isEmpty { line += "  ·  ⚠︎ " + (b.tree.warnings.count == 1 ? L("1 warning (Info)") : L("%d warnings (Info)", b.tree.warnings.count)) }
         return line
     }
 

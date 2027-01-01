@@ -107,11 +107,11 @@ ME=$(id -un)
 add "your home folder" "$HOME"
 add "your user folder" "/Users/$ME/"
 add "the source folder" "$ROOT"
-add "the workspace folder" "${ROOT:h}"
-# Names of the folders between the home folder and the source, as path parts.
+# The workspace folder, and the names of the folders between the home folder and the source, as path parts.
 # Only for a source inside the home folder: a clone built elsewhere (e.g. /tmp, for a release from the public tag)
-# would otherwise flag ordinary folders such as /tmp/ that the app itself uses. Its full paths are still checked above.
+# would otherwise flag ordinary folders such as /tmp/ that the app itself uses. Its full path is still checked above.
 if [[ "$ROOT" == "$HOME"/* ]]; then
+  add "the workspace folder" "${ROOT:h}"
   rel="${ROOT:h}"; rel="${rel#$HOME/}"
   for part in ${(s:/:)rel}; do add "a workspace folder name" "/$part/"; add "a workspace folder name" "$part/"; done
 fi

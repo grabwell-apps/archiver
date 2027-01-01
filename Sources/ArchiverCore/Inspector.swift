@@ -127,6 +127,7 @@ public enum Inspector {
         var problems: [(String, String)] = []
         var entries = 0, bytes: Int64 = 0, skippedEncrypted = 0
         var info: ArchiveInfo?
+        var seen = Set<String>()
         let chunk = 1 << 16
         let buf = UnsafeMutableRawPointer.allocate(byteCount: chunk, alignment: 16)
         defer { buf.deallocate() }
@@ -134,13 +135,22 @@ public enum Inspector {
             let e: OpaquePointer?
             do { e = try r.next() } catch let err as ArchiveError {
                 if entries == 0 { throw err }
-                problems.append((L("(archive)"), err.message)); break
+                // A ZIP reader that stops after a damaged entry leaves the rest unchecked: our own scan (the one
+                // Repair uses) checks each remaining entry instead, so one damaged item is one error.
+                if Repairer.looksLikeZip(url), let scan = try? Repairer.scanZip(url, cancel: cancel) {
+                    for l in scan.lost where !seen.contains(l.path) { seen.insert(l.path); entries += 1; problems.append((l.path, l.reason)) }
+                    for n in scan.keptNames where !seen.contains(n) { seen.insert(n); entries += 1 }
+                } else {
+                    problems.append((L("(archive)"), err.message))
+                }
+                break
             }
             guard let e else { break }
             if info == nil { info = r.info }
             let item = ArchiveItem(entry: e, rawName: r.isSingleFile ? ArchiveNaming.rawContentName(of: url) : nil)
             if skipEncrypted && item.isEncrypted { skippedEncrypted += 1; r.skipData(); continue }
             entries += 1
+            seen.insert(item.path); seen.insert(item.path + "/")
             while true {
                 if cancel.isCancelled { throw ArchiveError.cancelled }
                 let n = r.readData(buf, chunk)

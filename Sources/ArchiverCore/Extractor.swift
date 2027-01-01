@@ -67,6 +67,8 @@ public struct ExtractNote: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         case skippedClimbsOut, skippedEmptyName, skippedOutsideLink(target: String), skippedLink(target: String)
         case skippedMask, skippedEncrypted, renamed(to: String), shortened, removedLeadingSlash, entryFailed(String)
+        /// Keep Both, as chosen or set: the new item got another name, or the existing one did.
+        case keptBoth(to: String), existingRenamed(to: String)
         case quarantineFailed, skippedExisting, keptDamaged(String), nestedFailed(String)
         /// The archive's index was missing and it was read from the start.
         case readFromStart
@@ -85,6 +87,8 @@ public struct ExtractNote: Equatable, Sendable {
         case .skippedEncrypted: return L("Skipped “%@”: it is protected by a password.", n)
         case .readFromStart: return DamageText.zipIndexMissing(n)
         case .renamed(let to): return L("“%@” was saved as “%@” because the name was taken.", n, SafePath.displayName(to))
+        case .keptBoth(let to): return L("Kept both: “%@” was saved as “%@”.", n, SafePath.displayName(to))
+        case .existingRenamed(let to): return L("Kept both: the existing “%@” was renamed “%@”.", n, SafePath.displayName(to))
         case .shortened: return L("“%@” was shortened: names can be at most 255 bytes long.", n)
         case .removedLeadingSlash: return L("“%@” was stored with a full path; it was placed inside the destination.", n)
         case .entryFailed(let why): return L("“%@” couldn't be extracted: %@", n, why)
@@ -98,7 +102,7 @@ public struct ExtractNote: Equatable, Sendable {
     /// Whether this note means some data is missing from the result (vs. a harmless repair).
     public var isProblem: Bool {
         switch kind {
-        case .renamed, .shortened, .removedLeadingSlash, .skippedExisting: return false
+        case .renamed, .shortened, .removedLeadingSlash, .skippedExisting, .keptBoth, .existingRenamed: return false
         default: return true
         }
     }
@@ -713,7 +717,7 @@ struct Placer {
                 try extractor.move(dst, into: folder, name: other)
                 try extractor.move(src, into: folder, name: name)
                 records.append(.init(path: rel, action: .renamedExisting))
-                notes.append(.init(path: rel, kind: .renamed(to: other)))
+                notes.append(.init(path: rel, kind: .existingRenamed(to: other)))
                 return dst
             }
             return try keepBoth(src, name: name, in: folder, rel: rel, notes: &notes)
@@ -726,7 +730,7 @@ struct Placer {
         let newName = ArchiveNaming.unique(name, in: folder)
         let target = try extractor.move(src, into: folder, name: newName)
         records.append(.init(path: rel, action: .keptBoth))
-        notes.append(.init(path: rel, kind: .renamed(to: newName)))
+        notes.append(.init(path: rel, kind: .keptBoth(to: newName)))
         return target
     }
 

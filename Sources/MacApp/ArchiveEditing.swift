@@ -141,7 +141,7 @@ extension ArchiveWindowController {
     @objc func addFiles(_ sender: Any?) {
         guard let b = browser else { return }
         guard canEdit else { explainReadOnly(); return }
-        let urls = host?.gateway.chooseFiles(message: L("Choose files and folders to add to “%@”.", b.level.name), folders: true) ?? []
+        let urls = host?.gateway.chooseFiles(message: L("Choose files and folders to add to “%@”.", b.level.name), folders: true, prompt: L("Add")) ?? []
         if !urls.isEmpty { add(urls, into: b.folder.path) }
     }
 
@@ -210,7 +210,8 @@ extension ArchiveWindowController {
         } else {
             title = L("Delete these %d items from the archive?", sel.count)
         }
-        let q = Question(title: title, text: L("Edit › Undo brings them back while this window is open."), buttons: [L("Delete"), L("Cancel")], warning: true)
+        let undoText = sel.count == 1 ? L("Edit › Undo brings it back while this window is open.") : L("Edit › Undo brings them back while this window is open.")
+        let q = Question(title: title, text: undoText, buttons: [L("Delete"), L("Cancel")], warning: true)
         guard host?.gateway.ask(q) == 0 else { return }
         apply(ArchiveEdit(sel.map { .delete($0.path) }), label: L("Delete"), select: [])
     }
@@ -225,7 +226,7 @@ extension ArchiveWindowController {
             return
         }
         var text = junk.isEmpty ? "" : ArchiveClean.describe(junk)
-        if metadata > 0 { text += (text.isEmpty ? "" : "; ") + L("Mac metadata of %d items", metadata) }
+        if metadata > 0 { text += (text.isEmpty ? "" : "; ") + (metadata == 1 ? L("Mac metadata of 1 item") : L("Mac metadata of %d items", metadata)) }
         let q = Question(title: L("Delete Mac files from “%@”?", b.level.name), text: text, buttons: [L("Delete"), L("Cancel")])
         guard host?.gateway.ask(q) == 0 else { return }
         apply(ArchiveEdit(junk.map { .delete($0.path) }, dropMacMetadata: metadata > 0), label: L("Delete Mac Files"))
@@ -268,9 +269,17 @@ extension ArchiveWindowController {
         guard canEdit else { explainReadOnly(); return }
         if sel.count > 1 { replaceInNames(sel); return }
         let n = sel[0]
-        guard let typed = host?.gateway.askText(title: L("Rename"), text: L("A new name for “%@”:", n.name), value: n.name), typed != n.name else { return }
         let siblings = (n.parent?.children ?? []).filter { $0 !== n }.map(\.name)
-        guard let name = approve(typed, siblings: siblings) else { return }
+        // A name that can't be used asks again, with what was typed, instead of losing it.
+        var value = n.name
+        var approved: String?
+        while approved == nil {
+            guard let typed = host?.gateway.askText(title: L("Rename"), text: L("A new name for “%@”:", n.name), value: value, baseName: !n.isFolder),
+                  typed != n.name else { return }
+            approved = approve(typed, siblings: siblings)
+            value = typed
+        }
+        guard let name = approved else { return }
         let parent = n.parent?.path ?? ""
         let to = parent.isEmpty ? name : parent + "/" + name
         apply(ArchiveEdit([.rename(n.path, to: to)]), label: L("Rename"), select: [to])
@@ -303,9 +312,15 @@ extension ArchiveWindowController {
         guard canEdit else { explainReadOnly(); return }
         let siblings = b.folder.children.map(\.name)
         let suggested = EntryName.unique(folder ? L("untitled folder") : L("untitled.txt"), among: siblings)
-        guard let typed = host?.gateway.askText(title: folder ? L("New Folder") : L("New Text File"),
-                                                text: L("Name:"), value: suggested),
-              let name = approve(typed, siblings: siblings) else { return }
+        var value = suggested
+        var approved: String?
+        while approved == nil {
+            guard let typed = host?.gateway.askText(title: folder ? L("New Folder") : L("New Text File"),
+                                                    text: L("Name:"), value: value, baseName: !folder) else { return }
+            approved = approve(typed, siblings: siblings)
+            value = typed
+        }
+        guard let name = approved else { return }
         let path = b.folder.path.isEmpty ? name : b.folder.path + "/" + name
         apply(ArchiveEdit([folder ? .newFolder(path) : .newFile(path)]), label: folder ? L("New Folder") : L("New Text File"), select: [path])
     }

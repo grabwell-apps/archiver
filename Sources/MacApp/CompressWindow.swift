@@ -392,7 +392,7 @@ struct CompressView: View {
     }
 
     private func add(folders: Bool) {
-        for u in gateway.chooseFiles(message: folders ? L("Choose folders to add.") : L("Choose files to add."), folders: folders)
+        for u in gateway.chooseFiles(message: folders ? L("Choose folders to add.") : L("Choose files to add."), folders: folders, prompt: L("Add"))
         where !c.items.contains(u) { c.items.append(u) }
     }
 

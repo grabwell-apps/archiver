@@ -172,6 +172,8 @@ final class JobCenter: ObservableObject {
     var running: [Job] { jobs.filter { $0.state.isActive } }
     var waiting: [Job] { jobs.filter { $0.state == .waiting } }
     var isBusy: Bool { jobs.contains { !$0.state.isFinished } }
+    /// Jobs added since the queue was last idle: "All jobs complete" only when this run had more than one.
+    private var runCount = 0
 
     /// Total progress of the rows still shown, smooth across archives (G-A10.3).
     var overallFraction: Double {
@@ -197,6 +199,8 @@ final class JobCenter: ObservableObject {
         job.logFile = w.file
         job.log.sink = w.write
         job.setBackground(s.energyMode == .gentler || (s.gentleOnBattery && onBattery()))
+        if !isBusy { runCount = 0 }
+        runCount += 1
         jobs.append(job)
         startWaiting()
         scheduleWindow()
@@ -418,7 +422,7 @@ final class JobCenter: ObservableObject {
         case (.test, _): title = L("Test complete")
         case (.update, _): title = L("Archive updated")
         }
-        let last = !isBusy && jobs.count > 1
+        let last = !isBusy && runCount > 1
         gateway.notify(title: last && !bad ? L("All jobs complete") : title, body: job.summary, reveal: job.results.first)
     }
 
@@ -469,7 +473,12 @@ struct JobSummary {
             var s = JobSummary(state: .succeeded, summary: "", results: r.placed)
             for p in r.placed { s.lines.append((.step, L("Created %@", p.path))) }
             for c in r.conflicts { s.lines.append((.step, c.message)) }
-            let shown = r.notes.filter { if case .skippedExisting = $0.kind { return false }; return true }
+            // What the user chose (skip, keep both) is listed as a step; only the rest warns.
+            let chosen: (ExtractNote) -> Bool = {
+                switch $0.kind { case .skippedExisting, .keptBoth, .existingRenamed: return true; default: return false }
+            }
+            for n in r.notes where chosen(n) { if case .skippedExisting = n.kind { continue }; s.lines.append((.step, n.message)) }
+            let shown = r.notes.filter { !chosen($0) }
             for n in shown { s.lines.append((r.problems.contains(n) ? .error : .warning, n.message)) }
             if !r.problems.isEmpty {
                 s.state = .warnings
@@ -478,7 +487,7 @@ struct JobSummary {
             } else if !shown.isEmpty {
                 s.state = .warnings
                 s.summary = L("Extracted, with some names changed")
-                s.hint = L("Names that macOS can't use were changed. See the list.")
+                s.hint = L("Some names couldn't be used as they were (too long, or the same name twice, as macOS doesn't tell upper and lower case apart), so they were changed. See the list.")
             } else {
                 s.summary = L("Extracted %@, %@", itemCount(r.entries), ByteFormat.string(r.bytesWritten))
             }
@@ -509,13 +518,13 @@ struct JobSummary {
             var s = JobSummary(state: .succeeded, summary: "", results: [r.archive])
             for k in r.skipped { s.lines.append((.warning, L("Left out “%@”: %@", SafePath.displayName(k.path), k.reason))) }
             for n in r.notes { s.lines.append((.step, n)) }
-            s.lines.append((.step, L("%@: updated %@ (%@)", label, r.archive.path, ByteFormat.string(r.archiveBytes))))
+            s.lines.append((.step, r.summary.map { label + ": " + $0 } ?? L("%@: updated %@ (%@)", label, r.archive.path, ByteFormat.string(r.archiveBytes))))
             if !r.skipped.isEmpty {
                 s.state = .warnings
                 s.summary = L("Updated “%@”, but %d items were left out", r.archive.lastPathComponent, r.skipped.count)
                 s.hint = L("Those files couldn't be read: they may be in use, missing, or blocked by privacy settings.")
             } else {
-                s.summary = L("Updated “%@”, %@", r.archive.lastPathComponent, ByteFormat.string(r.archiveBytes))
+                s.summary = r.summary ?? L("Updated “%@”, %@", r.archive.lastPathComponent, ByteFormat.string(r.archiveBytes))
                 if let note = r.notes.first { s.hint = note }
             }
             return s
@@ -530,7 +539,7 @@ struct JobSummary {
                 if t.streamChecked { s.lines.append((.step, L("The compressed stream around it was checked to its end."))) }
                 if t.skippedEncrypted > 0 { s.lines.append((.warning, t.skippedEncrypted == 1 ? L("1 item protected by a password was skipped.") : L("%d items protected by a password were skipped.", t.skippedEncrypted))) }
             } else {
-                s.summary = L("“%@” has %d errors", archive.lastPathComponent, t.problems.count)
+                s.summary = t.problems.count == 1 ? L("“%@” has 1 error", archive.lastPathComponent) : L("“%@” has %d errors", archive.lastPathComponent, t.problems.count)
                 s.hint = L("The archive is damaged or incomplete. Download it again, or extract what can be read.")
                 s.addDamageHelp(archive, .testFailed)
             }

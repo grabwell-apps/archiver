@@ -152,6 +152,16 @@ enum MainMenu {
         presets.delegate = target.dynamicMenus
         target.dynamicMenus.presetsMenu = presets
         let presetsItem = item(L("Extract with Preset"), nil); presetsItem.submenu = presets
+        // The fixed destinations share one submenu, so the Archive menu fits on a laptop screen (desk test 4).
+        let fixed = NSMenu(title: L("Extract To"))
+        for i in [
+            item(L("Folder Named After Archive"), #selector(AppDelegate.extractToNamedFolder(_:)), to: target),
+            item(L("Desktop"), #selector(AppDelegate.extractToDesktop(_:)), to: target),
+            item(L("Documents"), #selector(AppDelegate.extractToDocuments(_:)), to: target),
+            item(L("Downloads"), #selector(AppDelegate.extractToDownloads(_:)), to: target),
+            item(L("Last Folder"), #selector(AppDelegate.extractToLastFolder(_:)), to: target),
+        ] { fixed.addItem(i) }
+        let fixedItem = item(L("Extract To"), nil); fixedItem.submenu = fixed
         _ = submenu(L("Archive"), [
             item(L("Extract Selected…"), #selector(W.extractSelected(_:)), "e"),
             item(L("Extract Selected Here"), #selector(W.extractSelectedHere(_:))),
@@ -185,18 +195,11 @@ enum MainMenu {
             .separator(),
             item(L("Extract…"), #selector(AppDelegate.extractWithWindow(_:)), "e", [.command, .option], to: target),
             item(L("Extract Here"), #selector(AppDelegate.extractHere(_:)), to: target),
-            item(L("Extract to Folder Named After Archive"), #selector(AppDelegate.extractToNamedFolder(_:)), to: target),
-            item(L("Extract to Desktop"), #selector(AppDelegate.extractToDesktop(_:)), to: target),
-            item(L("Extract to Documents"), #selector(AppDelegate.extractToDocuments(_:)), to: target),
-            item(L("Extract to Downloads"), #selector(AppDelegate.extractToDownloads(_:)), to: target),
-            item(L("Extract to Last Folder"), #selector(AppDelegate.extractToLastFolder(_:)), to: target),
+            fixedItem,
             placesItem,
             presetsItem,
             .separator(),
             item(L("Test Archive…"), #selector(AppDelegate.testArchive(_:)), "t", [.command, .shift], to: target),
-            .separator(),
-            item(L("Split File…"), #selector(AppDelegate.splitFile(_:)), to: target),
-            item(L("Join Parts…"), #selector(AppDelegate.joinParts(_:)), to: target),
         ])
 
         // G-A11.15: the tools.
@@ -207,6 +210,9 @@ enum MainMenu {
             .separator(),
             item(L("Repair Archive…"), #selector(AppDelegate.repairArchive(_:)), to: target),
             item(L("Benchmark…"), #selector(AppDelegate.showBenchmark(_:)), to: target),
+            .separator(),
+            item(L("Split File…"), #selector(AppDelegate.splitFile(_:)), to: target),
+            item(L("Join Parts…"), #selector(AppDelegate.joinParts(_:)), to: target),
             .separator(),
             item(L("Find in Archives…"), #selector(AppDelegate.showFindWindowFromMenu(_:)), to: target),
         ])

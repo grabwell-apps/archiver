@@ -51,7 +51,8 @@ protocol SystemGateway: AnyObject {
     func askPassword(_ q: PasswordQuestion) -> PasswordAnswer?
     /// A folder to extract into when the archive's own folder can't be used.
     func chooseFolder(message: String) -> URL?
-    func chooseFiles(message: String, folders: Bool) -> [URL]
+    /// Files (and folders) to use; prompt names the panel's button ("Add"), nil = the standard "Open".
+    func chooseFiles(message: String, folders: Bool, prompt: String?) -> [URL]
     /// Copies the app to /Applications and starts the copy; false when that failed.
     func moveToApplications(_ app: URL) -> Bool
     /// Opens a file or folder with its default app (G-A2.33 "Open the extracted item").
@@ -99,6 +100,8 @@ protocol SystemGateway: AnyObject {
     func playSound(failed: Bool)
     /// A Notification Center banner; clicking it shows `reveal` in Finder (G-A10.13).
     func notify(title: String, body: String, reveal: URL?)
+    /// Whether macOS has this app's notifications turned off (System Settings › Notifications); answered on the main thread.
+    func notificationsBlocked(_ done: @escaping (Bool) -> Void)
     /// The countdown before a power action, with Do It Now and Cancel (G-A13.24). True: go ahead.
     func countdown(_ action: PowerAction, seconds: Int) -> Bool
     /// Sleep, restart or shut down the Mac (G-A10.15).
@@ -114,7 +117,8 @@ protocol SystemGateway: AnyObject {
     func compare(_ a: URL, _ b: URL, app: String) -> Bool
     func copyText(_ s: String)
     /// A one-line answer (rename, new folder, select by name, go to folder); nil = cancelled (G-A13.11).
-    func askText(title: String, text: String, value: String) -> String?
+    /// One line of text; nil = cancelled. baseName selects the name without its extension, as Finder does.
+    func askText(title: String, text: String, value: String, baseName: Bool) -> String?
     /// The print panel for a text, picture or PDF file (G-A4.7).
     func printFile(_ url: URL)
     /// Adding an item whose name is already in that folder of the archive (G-A1.40): Replace, Keep Both, Skip or
@@ -135,6 +139,8 @@ protocol SystemGateway: AnyObject {
 }
 
 extension SystemGateway {
+    func chooseFiles(message: String, folders: Bool) -> [URL] { chooseFiles(message: message, folders: folders, prompt: nil) }
+    func askText(title: String, text: String, value: String) -> String? { askText(title: title, text: text, value: value, baseName: false) }
     /// The plain prompt: a password, or nil when cancelled.
     func askPassword(archiveName: String, retry: Bool) -> String? {
         askPassword(PasswordQuestion(archiveName: archiveName, retry: retry, quick: true, canSave: false))?.password
@@ -227,10 +233,11 @@ final class LiveGateway: SystemGateway {
         }
     }
 
-    func chooseFiles(message: String, folders: Bool) -> [URL] {
+    func chooseFiles(message: String, folders: Bool, prompt: String?) -> [URL] {
         onMain {
             let p = NSOpenPanel()
             p.message = message
+            p.prompt = prompt ?? L("Choose")
             p.canChooseDirectories = folders
             p.allowsMultipleSelection = true
             p.treatsFilePackagesAsDirectories = false
@@ -446,6 +453,8 @@ final class LiveGateway: SystemGateway {
         Notifier.shared.post(title: title, body: body, reveal: reveal)
     }
 
+    func notificationsBlocked(_ done: @escaping (Bool) -> Void) { Notifier.shared.isBlocked(done) }
+
     func countdown(_ action: PowerAction, seconds: Int) -> Bool {
         onMain {
             let a = NSAlert()
@@ -545,14 +554,18 @@ final class LiveGateway: SystemGateway {
         onMain { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(s, forType: .string) }
     }
 
-    func askText(title: String, text: String, value: String) -> String? {
+    func askText(title: String, text: String, value: String, baseName: Bool) -> String? {
         onMain {
             let a = NSAlert()
             a.messageText = title
             a.informativeText = text
             a.addButton(withTitle: L("OK"))
             a.addButton(withTitle: L("Cancel"))
-            let f = NSTextField(string: value)
+            let f = NameField(string: value)
+            if baseName {
+                let base = (value as NSString).deletingPathExtension
+                if !base.isEmpty, base != value { f.selection = NSRange(location: 0, length: (base as NSString).length) }
+            }
             f.frame = NSRect(x: 0, y: 0, width: 320, height: 24)
             f.autoresizingMask = [.width]
             a.accessoryView = f
@@ -707,6 +720,13 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         c.requestAuthorization(options: [.alert]) { ok, _ in if ok { send() } }
     }
 
+    func isBlocked(_ done: @escaping (Bool) -> Void) {
+        UNUserNotificationCenter.current().getNotificationSettings { s in
+            let blocked = s.authorizationStatus == .denied
+            DispatchQueue.main.async { done(blocked) }
+        }
+    }
+
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
         done([.banner])
@@ -779,7 +799,7 @@ final class RecordingGateway: SystemGateway {
     }
     func chooseFolder(message: String) -> URL? { record("chooseFolder"); return folderAnswer }
     var filesAnswer: [URL] = []
-    func chooseFiles(message: String, folders: Bool) -> [URL] { record("chooseFiles"); return filesAnswer }
+    func chooseFiles(message: String, folders: Bool, prompt: String?) -> [URL] { record("chooseFiles"); return filesAnswer }
     func moveToApplications(_ app: URL) -> Bool { record("moveToApplications"); return true }
     func openItem(_ url: URL) { record("openItem " + url.lastPathComponent) }
     /// Answers for askConflict, used in order; when empty: keep both, not for all.
@@ -850,6 +870,8 @@ final class RecordingGateway: SystemGateway {
     }
     func playSound(failed: Bool) { record(failed ? "sound failed" : "sound finished") }
     func notify(title: String, body: String, reveal: URL?) { record("notify " + title) }
+    var blockedAnswer = false
+    func notificationsBlocked(_ done: @escaping (Bool) -> Void) { record("notificationsBlocked"); done(blockedAnswer) }
     /// What countdown answers (true = go ahead).
     var countdownAnswer = true
     func countdown(_ action: PowerAction, seconds: Int) -> Bool { record("countdown \(action.rawValue) \(seconds)"); return countdownAnswer }
@@ -868,8 +890,11 @@ final class RecordingGateway: SystemGateway {
     var clipboardText: String?
     func pastedText() -> String? { record("pasteText"); return clipboardText }
     var textAnswers: [String?] = []
-    func askText(title: String, text: String, value: String) -> String? {
+    /// The text each askText started with.
+    var textValues: [String] = []
+    func askText(title: String, text: String, value: String, baseName: Bool) -> String? {
         record("askText " + title)
+        textValues.append(value)
         return textAnswers.isEmpty ? nil : textAnswers.removeFirst()
     }
     func printFile(_ url: URL) { record("print " + url.lastPathComponent) }
@@ -938,9 +963,10 @@ enum ConflictPrompt {
             let h = NSStackView(views: [icon, label]); h.alignment = .centerY
             return h
         }
-        let newerNew = (nd ?? .distantPast) > (ed ?? .distantPast)
-        let v = NSStackView(views: [row(L("Existing"), existing, es, ed, newer: !newerNew && ed != nd),
-                                    row(L("New"), incoming, ns, nd, newer: newerNew)])
+        // ZIP and FAT keep times to 2 seconds: closer than that is the same time, and neither is marked.
+        let gap = (nd ?? .distantPast).timeIntervalSince(ed ?? .distantPast)
+        let v = NSStackView(views: [row(L("Existing"), existing, es, ed, newer: gap <= -2),
+                                    row(L("New"), incoming, ns, nd, newer: gap >= 2)])
         v.orientation = .vertical; v.alignment = .leading
         v.frame = NSRect(x: 0, y: 0, width: 320, height: 84)
         return v
@@ -1008,5 +1034,15 @@ final class LongTextAccessory: NSView {
         p.allowedContentTypes = [.plainText, .text]
         guard p.runModal() == .OK, let u = p.url, let data = try? Data(contentsOf: u) else { return }
         textView.string = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) ?? ""
+    }
+}
+
+/// A text field that selects only part of its text when it gets the focus (a name without its extension).
+final class NameField: NSTextField {
+    var selection: NSRange?
+    override func becomeFirstResponder() -> Bool {
+        let ok = super.becomeFirstResponder()
+        if ok, let selection { currentEditor()?.selectedRange = selection }
+        return ok
     }
 }

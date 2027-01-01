@@ -237,7 +237,7 @@ struct TaskEditor: View {
                         }
                     }
                     Button(L("Add…")) {
-                        for u in model.gateway.chooseFiles(message: L("Choose files and folders to compress on a schedule."), folders: true)
+                        for u in model.gateway.chooseFiles(message: L("Choose files and folders to compress on a schedule."), folders: true, prompt: L("Add"))
                         where !task.items.contains(u.path) { task.items.append(u.path) }
                     }
                 }

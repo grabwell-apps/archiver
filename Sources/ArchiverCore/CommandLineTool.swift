@@ -627,9 +627,9 @@ public final class CommandLineTool {
                 endProgress()
                 for p in t.problems { io.err("  \(p.path): \(p.message)") }
                 if t.skippedEncrypted > 0 { warn(L("%d password-protected entries were left out.", t.skippedEncrypted)) }
-                if t.unverifiable > 0, options.detail >= 1 { say(L("  %d entries carry no checksum and can't be verified.", t.unverifiable)) }
-                if !t.isOK { failed += 1; fail(L("“%@” has %d damaged entries.", archive.lastPathComponent, t.problems.count)) }
-                else { say(L("  %d entries OK", t.entries)) }
+                if t.unverifiable > 0, options.detail >= 1 { say(t.unverifiable == 1 ? L("  1 entry carries no checksum and can't be verified.") : L("  %d entries carry no checksum and can't be verified.", t.unverifiable)) }
+                if !t.isOK { failed += 1; fail(t.problems.count == 1 ? L("“%@” has 1 damaged entry.", archive.lastPathComponent) : L("“%@” has %d damaged entries.", archive.lastPathComponent, t.problems.count)) }
+                else { say(t.entries == 1 ? L("  1 entry OK") : L("  %d entries OK", t.entries)) }
             } catch let e as ArchiveError where urls.count > 1 && !e.isCancelled {
                 failed += 1; fail(archive.lastPathComponent + ": " + e.message)
             }
@@ -715,7 +715,7 @@ public final class CommandLineTool {
             while let d = try? h.read(upToCount: 1 << 20), !d.isEmpty { io.outData(d) }
             return warnings > 0 ? .warning : .ok
         }
-        say(L("Wrote “%@”: %d entries, %@ bytes", r.archive.lastPathComponent, r.entries, String(r.archiveBytes)))
+        say(r.entries == 1 ? L("Wrote “%@”: 1 entry, %@ bytes", r.archive.lastPathComponent, String(r.archiveBytes)) : L("Wrote “%@”: %d entries, %@ bytes", r.archive.lastPathComponent, r.entries, String(r.archiveBytes)))
         if options.deleteSources && r.skipped.isEmpty { for i in inputs { try io.trash(i) } }
         return summary()
     }
@@ -745,7 +745,7 @@ public final class CommandLineTool {
         }
         endProgress()
         _ = r
-        say(rename ? L("Renamed %d entries", changes.count) : L("Deleted %d entries", changes.count))
+        say(changes.count == 1 ? (rename ? L("Renamed 1 entry") : L("Deleted 1 entry")) : (rename ? L("Renamed %d entries", changes.count) : L("Deleted %d entries", changes.count)))
         return summary()
     }
 

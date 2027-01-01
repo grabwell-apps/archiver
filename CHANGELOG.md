@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.3 (1 Jan 2027)
+
+- **Undo and Redo** inside an archive go back (and forward) more than one step; before, the second Undo said the
+  archive had been changed by another app.
+- **AppleScript:** `test` no longer stops the app, and `list contents of` works.
+- **Test** reports each damaged ZIP entry on its own and still checks the entries after it.
+- The Archive menu fits on a laptop screen: the fixed places are under Archive › Extract To, and Split File… and
+  Join Parts… moved to Tools.
+- Rename selects the name without its extension and asks again with what you typed when a name can't be used.
+- File choosers name their action (Add, Compress, Join); wording for one item ("1 error", "brings it back"); menu
+  paths in messages match the menus; Split and Join say what they made; Keep Both is no longer shown as a warning.
+- Settings › Jobs says when notifications are turned off for the app in System Settings.
+- "All jobs complete" only after more than one job.
+
 ## 0.1.2 (31 Dec 2026)
 
 - What's New lists every version again (0.1.1 was missing).

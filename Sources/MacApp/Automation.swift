@@ -223,7 +223,7 @@ class ArchiverScriptCommand: NSScriptCommand {
 
     /// Starts `body`, which calls back once; returns at once when queued.
     func run<T>(_ body: (@escaping AppDelegate.Done<T>) -> Void, value: @escaping (T) -> Any?) -> Any? {
-        if queued { body { _ in }; return true }
+        if queued { body { _ in }; return nil }
         suspendExecution()
         body { [weak self] r in
             guard let self else { return }
@@ -271,7 +271,7 @@ final class TestScriptCommand: ArchiverScriptCommand {
     override func performDefaultImplementation() -> Any? {
         guard let app else { return nil }
         let many = files.count > 1
-        return run({ app.automationTest(files, password: arg("password"), done: $0) }, value: { many ? $0 : ($0.first ?? false) })
+        return run({ app.automationTest(files, password: arg("password"), done: $0) }, value: { many ? ($0.map { NSNumber(value: $0) } as Any) : (NSNumber(value: $0.first ?? false) as Any) })
     }
 }
 

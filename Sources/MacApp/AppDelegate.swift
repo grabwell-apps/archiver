@@ -391,6 +391,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     job.post(JobProgress(currentName: name, doneBytes: done, totalBytes: total, entries: 0, phase: .compressing))
                 }
                 var r = EditResult(archive: parts[0])
+                r.archiveBytes = parts.reduce(0) { $0 + Creator.fileSize($1) }
+                r.summary = L("Split “%@” into %d parts", name, parts.count)
                 r.notes = [L("Made %d parts: %@ … %@.", parts.count, parts[0].lastPathComponent, parts[parts.count - 1].lastPathComponent)]
                 return .updated(r, label: L("Split"))
             } catch ArchiveError.cancelled { return .cancelled }
@@ -401,7 +403,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Join Parts…: name.001, name.002 … back into name.
     @objc func joinParts(_ sender: Any?) {
-        guard let any = gateway.chooseFiles(message: L("Choose one of the parts (name.001, name.002 …)."), folders: false).first else { return }
+        guard let any = gateway.chooseFiles(message: L("Choose one of the parts (name.001, name.002 …)."), folders: false, prompt: L("Join")).first else { return }
         let set: VolumeSet
         do {
             guard let s = try VolumeSet.find(any), s.kind == .numbered else {
@@ -424,6 +426,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     job.post(JobProgress(currentName: target.lastPathComponent, doneBytes: done, totalBytes: total, entries: 0, phase: .extracting))
                 }
                 var r = EditResult(archive: target)
+                r.archiveBytes = Creator.fileSize(target)
+                r.summary = L("Made “%@”, %@", target.lastPathComponent, ByteFormat.string(r.archiveBytes))
                 r.notes = [L("Joined %d parts into “%@”.", set.parts.count, target.lastPathComponent)]
                 return .updated(r, label: L("Join"))
             } catch ArchiveError.cancelled { return .cancelled }
@@ -630,7 +634,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return pickArchives()
     }
 
-    /// File › Open… shows archives in the archive window (G-A2.1).
+    /// File › Open Archive… shows archives in the archive window (G-A2.1).
     @objc func openDocument(_ sender: Any?) { browse(gateway.chooseFiles(message: L("Choose archives to open."), folders: false)) }
     /// File › Open as Archive… (G-A2.11): any file, by what is inside it, whatever its name says (a .docx, .apk,
     /// .pages or an installer).
@@ -640,7 +644,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Compress…: choose items, then the Compress window (G-A1.1).
     @objc func compressItems(_ sender: Any?) {
-        let urls = gateway.chooseFiles(message: L("Choose files and folders to compress."), folders: true)
+        let urls = gateway.chooseFiles(message: L("Choose files and folders to compress."), folders: true, prompt: L("Compress"))
         if !urls.isEmpty { showCompressWindow(urls) }
     }
 
@@ -652,7 +656,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func compressWithPreset(_ sender: NSMenuItem) {
         guard let name = sender.representedObject as? String,
               let preset = settings.value.compressPresets.first(where: { $0.name == name }) else { return }
-        let urls = gateway.chooseFiles(message: L("Choose files and folders to compress with “%@”.", name), folders: true)
+        let urls = gateway.chooseFiles(message: L("Choose files and folders to compress with “%@”.", name), folders: true, prompt: L("Compress"))
         guard !urls.isEmpty else { return }
         compress(urls, preset: preset)
     }

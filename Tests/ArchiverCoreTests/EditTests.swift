@@ -195,6 +195,41 @@ final class EditTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: history.folder.path))
     }
 
+    /// Several steps: each undo restores a new file, which must not count as a change by another app.
+    func testUndoAndRedoSeveralSteps() throws {
+        let u = try sample(.zip)
+        let history = EditHistory(folder: tmp.appendingPathComponent("undo2"))
+        func change(_ label: String, _ edit: ArchiveEdit) throws {
+            let snap = history.snapshot(u)
+            _ = try creator.edit(edit, archive: u)
+            history.record(label, archive: u, copy: snap)
+        }
+        try change("New Folder", ArchiveEdit([.newFolder("a")]))
+        try change("New Folder", ArchiveEdit([.newFolder("b")]))
+        try change("Delete", ArchiveEdit([.delete("top.txt")]))
+        func has(_ n: String) throws -> Bool { try names(u).contains { $0 == n || $0 == n + "/" } }
+        try history.undo()
+        XCTAssertTrue(try has("top.txt"))
+        XCTAssertTrue(history.canUndo, "the second step is still current after the first undo")
+        try history.undo()
+        XCTAssertFalse(try has("b"))
+        try history.undo()
+        XCTAssertFalse(try has("a"))
+        XCTAssertFalse(history.canUndo)
+        try history.redo(); try history.redo()
+        XCTAssertTrue(try has("a") && has("b") && has("top.txt"))
+        try history.redo()
+        XCTAssertFalse(try has("top.txt"))
+        XCTAssertFalse(history.canRedo)
+        try history.undo()
+        XCTAssertTrue(try has("top.txt"))
+        // A change by another app still stops undo.
+        _ = try creator.edit(ArchiveEdit([.newFolder("x")]), archive: u)
+        XCTAssertFalse(history.canUndo)
+        XCTAssertThrowsError(try history.undo())
+        history.clear()
+    }
+
     func testNameChecks() {
         XCTAssertNotNil(EntryName.problem("", siblings: []))
         XCTAssertNotNil(EntryName.problem("a/b", siblings: []))

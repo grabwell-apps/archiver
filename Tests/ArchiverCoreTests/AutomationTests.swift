@@ -324,4 +324,16 @@ final class ScheduleTests: XCTestCase {
         XCTAssertEqual(tool.run(["run-task", "nope"]), 2)
         XCTAssertEqual(tool.run(["run-task"]), 7)
     }
+
+    /// The AppleScript dictionary: Cocoa scripting can't send a value back as "any" (a true/false stopped the app),
+    /// and a command whose direct parameter is a single file took the file for its target (desk test 4).
+    func testScriptingDictionaryAvoidsCocoaTraps() throws {
+        let sdef = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Packaging/Scripting.sdef.in")
+        let text = try String(contentsOf: sdef, encoding: .utf8)
+        XCTAssertFalse(text.contains("type=\"any\""), "no result or parameter of type any")
+        XCTAssertFalse(text.contains("<direct-parameter type=\"file\""), "file direct parameters are lists")
+        let doc = try XMLDocument(contentsOf: sdef)
+        XCTAssertEqual(try doc.nodes(forXPath: "//command").count, 8)
+    }
 }
